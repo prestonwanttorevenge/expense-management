@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+ENV/
+
+# Tests and tooling
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Local data and secrets
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+.env
+.env.*
+!.env.example
+
+# Downloaded skills are local tooling, not assignment source
+/skills/
+
+# Generated analysis files
+.ua/
+.understand-anything/
+
+# Frontend build and OS files
+node_modules/
+dist/
+build/
+.DS_Store
+Thumbs.db
