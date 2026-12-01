@@ -30,6 +30,9 @@ htmlcov/
 .ua/
 .understand-anything/
 
+# Local project summary
+/TOM_TAT_DU_AN.md
+
 # Frontend build and OS files
 node_modules/
 dist/

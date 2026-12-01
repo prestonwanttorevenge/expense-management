@@ -3,180 +3,253 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f8dce8">
-  <title>Sổ Chi — Thu chi cá nhân</title>
-  <link rel="stylesheet" href="/static/app.css">
-  <script src="/static/app.js" defer></script>
+  <title>Alikaka — Sổ thu chi</title>
+  <script>
+    (function () {
+      var qp = new URLSearchParams(window.location.search).get("theme");
+      var saved = localStorage.getItem("alikaka-theme");
+      var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      var theme = (qp === "dark" || qp === "light") ? qp : (saved === "dark" || saved === "light" ? saved : (prefersDark ? "dark" : "light"));
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.style.colorScheme = theme;
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/static/app.css?v=5">
+  <script src="/static/app.js?v=5" defer></script>
 </head>
 <body>
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="brand" href="#overview" aria-label="Sổ Chi, trang tổng quan">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 19V6.5A2.5 2.5 0 0 1 7.5 4H19v15H7.5A2.5 2.5 0 0 0 5 21"/><path d="M9 8h6M9 12h6"/></svg>
-        </span>
-        <span><strong>Sổ Chi</strong><small>Ghi thu chi cá nhân</small></span>
+  <a class="skip-link" href="#main-content">Chuyển đến nội dung</a>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/" aria-label="Alikaka">
+        <svg width="22" height="22" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+          <path d="M50 14L88 84H72L50 42L28 84H12L50 14Z" fill="currentColor"/>
+          <path d="M50 62L61 84H39L50 62Z" fill="currentColor"/>
+        </svg>
+        <span>Alikaka</span>
       </a>
-      <nav class="navigation" aria-label="Điều hướng chính">
-        <a class="nav-link active" href="#overview" aria-current="page">Tổng quan</a>
-        <a class="nav-link" href="#transactions">Giao dịch</a>
-        <a class="nav-link" href="#spending">Khoản chi</a>
-      </nav>
-      <button class="button button-primary" id="open-transaction" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-        <span>Thêm giao dịch</span>
-      </button>
+      <div class="topbar-actions">
+        <button class="btn-text" id="manage-categories" type="button">Danh mục</button>
+        <button class="btn-icon" id="theme-toggle" type="button" aria-label="Đổi giao diện sáng tối" aria-pressed="false">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z"/>
+          </svg>
+        </button>
+        <button class="btn-primary" id="open-transaction" type="button">Ghi giao dịch</button>
+      </div>
     </div>
   </header>
 
-  <main class="main-content" id="overview">
-    <section class="intro">
-      <div>
-        <p class="date-line" id="today-label"></p>
-        <h1>Sổ thu chi</h1>
+  <main class="container main" id="main-content">
+    <div class="period-bar">
+      <div class="period-tabs" role="group" aria-label="Kỳ thời gian">
+        <button class="tab-btn" type="button" data-period="this_month">Tháng này</button>
+        <button class="tab-btn" type="button" data-period="last_month">Tháng trước</button>
+        <button class="tab-btn" type="button" data-period="last_7_days">7 ngày</button>
+        <button class="tab-btn" type="button" data-period="this_year">Năm nay</button>
+        <button class="tab-btn" type="button" data-period="all">Tất cả</button>
       </div>
-      <p class="intro-note">Ghi lại khoản thu chi mỗi ngày, xem tổng kết theo tháng.</p>
+      <button class="btn-text" id="export-csv" type="button">Xuất CSV</button>
+    </div>
+
+    <section class="summary-strip" aria-label="Tổng quan thu chi">
+      <div class="summary-grid">
+        <div class="summary-main">
+          <span class="summary-label">Số dư <span id="period-title">tháng này</span></span>
+          <strong class="summary-balance tabular" id="balance-value" aria-live="polite">—</strong>
+        </div>
+        <div class="summary-stat">
+          <span class="summary-label">Thu nhập</span>
+          <strong class="summary-num income tabular" id="income-value">—</strong>
+        </div>
+        <div class="summary-stat">
+          <span class="summary-label">Chi tiêu</span>
+          <strong class="summary-num expense tabular" id="expense-value">—</strong>
+        </div>
+      </div>
+      <div class="summary-foot">
+        <span class="summary-meta tabular" id="summary-meta">0 giao dịch</span>
+        <div class="ratio-track" role="img" aria-label="Tỷ lệ chi trên thu">
+          <span class="ratio-fill" id="income-ratio-fill"></span>
+        </div>
+      </div>
     </section>
 
-    <section class="balance-card" aria-label="Tóm tắt thu chi">
-      <div class="balance-main">
-        <p class="balance-label">Chênh lệch thu chi <span id="period-title">trong tháng này</span></p>
-        <p class="balance-value" id="balance-value" aria-live="polite">—</p>
-        <p class="balance-note">Tiền vào trừ tiền đã chi</p>
-        <div class="ratio-wrap">
-          <div class="ratio-copy"><span id="income-ratio-label">—</span></div>
-          <div class="ratio-track" role="img" aria-label="Tỷ lệ chi so với thu">
-            <span class="ratio-fill" id="income-ratio-fill"></span>
+    <section class="chart-section" aria-labelledby="chart-title">
+      <div class="chart-head">
+        <div class="chart-title-wrap">
+          <h2 id="chart-title">Biểu đồ chi tiêu</h2>
+          <span class="chart-readout tabular" id="chart-readout"></span>
+        </div>
+        <div class="chart-controls">
+          <div class="inline-tabs" role="group" aria-label="Chế độ biểu đồ">
+            <button class="tab-btn active" type="button" data-chart-mode="expense">Chi tiêu</button>
+            <button class="tab-btn" type="button" data-chart-mode="both">Thu &amp; Chi</button>
+          </div>
+          <span class="ctrl-sep" aria-hidden="true"></span>
+          <div class="inline-tabs" role="group" aria-label="Nhóm theo thời gian">
+            <button class="tab-btn active" type="button" data-chart-group="day">Ngày</button>
+            <button class="tab-btn" type="button" data-chart-group="month">Tháng</button>
           </div>
         </div>
       </div>
-      <div class="balance-details">
-        <div class="money-line">
-          <span class="money-label"><span class="money-dot income-dot" aria-hidden="true"></span>Tiền vào</span>
-          <strong id="income-value">—</strong>
-        </div>
-        <div class="money-line">
-          <span class="money-label"><span class="money-dot expense-dot" aria-hidden="true"></span>Tiền đã chi</span>
-          <strong id="expense-value">—</strong>
-        </div>
-        <p class="balance-detail-note">Số liệu tính theo bộ lọc bên dưới.</p>
-      </div>
+      <div class="chart-scroll" id="chart-container"></div>
     </section>
 
-    <form class="filters" id="filters" aria-label="Lọc giao dịch">
-      <div class="filter-title">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M7 12h10m-7 5h4"/></svg>
-        <span>Bộ lọc giao dịch</span>
-      </div>
-      <div class="filter-field">
-        <label for="start-date">Từ ngày</label>
-        <input id="start-date" type="date">
-      </div>
-      <div class="filter-field">
-        <label for="end-date">Đến ngày</label>
-        <input id="end-date" type="date">
-      </div>
-      <div class="filter-field">
-        <label for="category-filter">Danh mục</label>
-        <select id="category-filter"><option value="">Tất cả</option></select>
-      </div>
-      <div class="filter-field">
-        <label for="type-filter">Loại</label>
-        <select id="type-filter">
-          <option value="">Thu và chi</option>
-          <option value="expense">Chi tiêu</option>
-          <option value="income">Thu nhập</option>
-        </select>
-      </div>
-      <button class="button button-filter" type="submit">Lọc</button>
+    <form class="filter-bar" id="filters" aria-label="Tìm và lọc giao dịch">
+      <input id="search-input" name="q" type="search" maxlength="100" placeholder="Tìm ghi chú, danh mục…" aria-label="Tìm kiếm" autocomplete="off">
+      <input id="start-date" name="start_date" type="date" aria-label="Từ ngày">
+      <input id="end-date" name="end_date" type="date" aria-label="Đến ngày">
+      <select id="category-filter" name="category_id" aria-label="Lọc theo danh mục">
+        <option value="">Tất cả danh mục</option>
+      </select>
+      <select id="type-filter" name="type" aria-label="Lọc theo loại">
+        <option value="">Thu và chi</option>
+        <option value="expense">Chi tiêu</option>
+        <option value="income">Thu nhập</option>
+      </select>
+      <select id="sort-filter" name="sort" aria-label="Sắp xếp">
+        <option value="date:desc">Mới nhất</option>
+        <option value="date:asc">Cũ nhất</option>
+        <option value="amount:desc">Tiền giảm dần</option>
+        <option value="amount:asc">Tiền tăng dần</option>
+      </select>
+      <button class="btn-text" id="reset-filters" type="button">Đặt lại</button>
     </form>
 
-    <div class="content-grid">
-      <section class="panel transactions-panel" id="transactions" aria-labelledby="transactions-title">
-        <div class="panel-heading">
-          <div>
-            <p class="section-note">Sổ ghi chép</p>
-            <h2 id="transactions-title">Giao dịch gần đây</h2>
-          </div>
-          <button class="button button-quiet" id="manage-categories" type="button">Thêm danh mục</button>
+    <div class="workspace-grid">
+      <section class="col-ledger" aria-labelledby="transactions-title">
+        <div class="section-head">
+          <h1 id="transactions-title">Giao dịch</h1>
+          <span class="muted tabular" id="transaction-caption">Đang tải…</span>
         </div>
-        <p class="list-caption" id="transaction-caption">Hiển thị tối đa 100 giao dịch mới nhất</p>
-        <div class="transaction-list" id="transaction-list" aria-live="polite" aria-busy="false"></div>
+        <div class="ledger-list" id="transaction-list" aria-live="polite" aria-busy="false"></div>
+        <nav class="pagination" id="pagination-bar" aria-label="Phân trang" hidden>
+          <button class="btn-outline" id="prev-page" type="button">Trước</button>
+          <span class="muted tabular" id="pagination-status">Trang 1</span>
+          <button class="btn-outline" id="next-page" type="button">Sau</button>
+        </nav>
       </section>
 
-      <section class="panel spending-panel" id="spending" aria-labelledby="spending-title">
-        <div class="panel-heading">
-          <div>
-            <p class="section-note">Các khoản chi</p>
-            <h2 id="spending-title">Chi theo danh mục</h2>
+      <aside class="col-breakdown" aria-labelledby="breakdown-title">
+        <div class="section-head">
+          <h2 id="breakdown-title">Theo danh mục</h2>
+          <div class="inline-tabs" role="tablist" aria-label="Loại thống kê">
+            <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-breakdown="expense">Chi</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-breakdown="income">Thu</button>
           </div>
         </div>
-        <p class="spending-total" id="spending-total">—</p>
-        <p class="list-caption">Tổng chi trong kỳ đã chọn</p>
-        <div id="spending-list" class="spending-list" aria-live="polite"></div>
-      </section>
+        <div class="breakdown-total">
+          <span class="muted" id="breakdown-total-label">Tổng chi</span>
+          <strong class="tabular" id="breakdown-total-value">—</strong>
+        </div>
+        <div class="breakdown-list" id="breakdown-list" aria-live="polite"></div>
+      </aside>
     </div>
   </main>
 
   <dialog class="dialog" id="transaction-dialog" aria-labelledby="transaction-dialog-title">
-    <form class="dialog-form" id="transaction-form">
-      <div class="dialog-heading">
-        <div><p class="section-note">Thêm vào sổ</p><h2 id="transaction-dialog-title">Giao dịch mới</h2></div>
-        <button class="icon-button" type="button" data-close="transaction-dialog" aria-label="Đóng cửa sổ">×</button>
+    <form class="dialog-body" id="transaction-form" novalidate>
+      <div class="dialog-head">
+        <h2 id="transaction-dialog-title">Giao dịch mới</h2>
+        <button class="btn-icon" type="button" data-close="transaction-dialog" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
-      <fieldset class="type-fieldset">
-        <legend>Đây là khoản thu hay chi?</legend>
-        <div class="type-options">
-          <label><input type="radio" name="type" value="expense" checked><span>Tiền đã chi</span></label>
-          <label><input type="radio" name="type" value="income"><span>Tiền nhận được</span></label>
+
+      <div class="type-switch" role="radiogroup" aria-label="Loại giao dịch">
+        <label><input type="radio" name="type" value="expense" checked><span>Chi tiêu</span></label>
+        <label><input type="radio" name="type" value="income"><span>Thu nhập</span></label>
+      </div>
+
+      <div class="field">
+        <label for="amount">Số tiền (VND)</label>
+        <input id="amount" name="amount" type="text" inputmode="numeric" autocomplete="off" placeholder="50.000" required>
+      </div>
+
+      <div class="field">
+        <div class="field-row">
+          <label for="transaction-category">Danh mục</label>
+          <button class="btn-text-sm" id="manage-categories-from-transaction" type="button">Quản lý</button>
         </div>
-      </fieldset>
-      <div class="form-field">
-        <label for="amount">Số tiền <span>(VND)</span></label>
-        <input id="amount" name="amount" type="number" min="1" step="1" placeholder="Ví dụ: 50000" required>
-      </div>
-      <div class="form-field">
-        <label for="transaction-category">Danh mục</label>
         <select id="transaction-category" name="category_id" required></select>
-        <button class="inline-button" id="manage-categories-from-transaction" type="button">Thêm danh mục</button>
       </div>
-      <div class="form-field">
-        <label for="transaction-date">Ngày giao dịch</label>
+
+      <div class="field">
+        <label for="transaction-date">Ngày</label>
         <input id="transaction-date" name="date" type="date" required>
       </div>
-      <div class="form-field">
-        <label for="note">Ghi chú <span>(không bắt buộc)</span></label>
-        <input id="note" name="note" maxlength="500" placeholder="Ví dụ: Ăn trưa với bạn">
+
+      <div class="field">
+        <label for="note">Ghi chú</label>
+        <input id="note" name="note" maxlength="500" autocomplete="off" placeholder="Không bắt buộc">
       </div>
+
       <p class="form-error" id="transaction-error" role="alert"></p>
+
       <div class="dialog-actions">
-        <button class="button button-quiet" type="button" data-close="transaction-dialog">Hủy</button>
-        <button class="button button-primary" type="submit">Lưu vào sổ</button>
+        <button class="btn-outline" type="button" data-close="transaction-dialog">Hủy</button>
+        <button class="btn-primary" id="transaction-submit" type="submit">Lưu</button>
       </div>
     </form>
   </dialog>
 
   <dialog class="dialog" id="category-dialog" aria-labelledby="category-dialog-title">
-    <form class="dialog-form" id="category-form">
-      <div class="dialog-heading">
-        <div><p class="section-note">Phân loại thu chi</p><h2 id="category-dialog-title">Danh mục của bạn</h2></div>
-        <button class="icon-button" type="button" data-close="category-dialog" aria-label="Đóng cửa sổ">×</button>
+    <div class="dialog-body">
+      <div class="dialog-head">
+        <h2 id="category-dialog-title">Danh mục</h2>
+        <button class="btn-icon" type="button" data-close="category-dialog" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
-      <div class="category-list" id="category-list"></div>
-      <div class="form-field category-create">
-        <label for="category-name">Tên danh mục mới</label>
-        <input id="category-name" name="name" maxlength="50" placeholder="Ví dụ: Đi chợ" required>
-      </div>
-      <div class="form-field">
-        <label for="category-description">Mô tả <span>(không bắt buộc)</span></label>
-        <input id="category-description" name="description" maxlength="255">
-      </div>
-      <p class="form-error" id="category-error" role="alert"></p>
-      <div class="dialog-actions">
-        <button class="button button-primary" type="submit">Thêm danh mục</button>
-      </div>
-    </form>
+
+      <div class="cat-list" id="category-list"></div>
+
+      <form class="cat-form" id="category-form" novalidate>
+        <div class="field-row">
+          <h3 id="category-form-title">Thêm danh mục</h3>
+          <button class="btn-text-sm" id="category-cancel-edit" type="button" hidden>Hủy sửa</button>
+        </div>
+        <div class="field">
+          <label for="category-name">Tên danh mục</label>
+          <input id="category-name" name="name" maxlength="50" autocomplete="off" placeholder="Ví dụ: Đi chợ" required>
+        </div>
+        <div class="field">
+          <label for="category-description">Mô tả</label>
+          <input id="category-description" name="description" maxlength="255" autocomplete="off" placeholder="Không bắt buộc">
+        </div>
+        <p class="form-error" id="category-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button class="btn-primary" id="category-submit" type="submit">Thêm</button>
+        </div>
+      </form>
+    </div>
   </dialog>
+
+  <dialog class="dialog dialog-sm" id="confirm-dialog" aria-labelledby="confirm-dialog-title">
+    <div class="dialog-body">
+      <div class="dialog-head">
+        <h2 id="confirm-dialog-title">Xóa mục này?</h2>
+        <button class="btn-icon" type="button" data-close="confirm-dialog" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p class="confirm-msg" id="confirm-message"></p>
+      <div class="dialog-actions">
+        <button class="btn-outline" type="button" data-close="confirm-dialog">Giữ lại</button>
+        <button class="btn-danger" id="confirm-accept" type="button">Xóa</button>
+      </div>
+    </div>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
