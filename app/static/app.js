@@ -24,6 +24,7 @@ const state = {
   breakdownTab: "expense",
   chartMode: "expense",
   chartGroupBy: "day",
+  prevPeriodRange: null,
   editingTxId: null,
   editingCatId: null,
   returnToTransaction: false,
@@ -315,6 +316,7 @@ function setChartMode(mode, rerender = true) {
     btn.classList.toggle("active", btn.dataset.chartMode === mode);
   });
   $("#chart-title").textContent = mode === "both" ? "Biểu đồ thu & chi" : "Biểu đồ chi tiêu";
+  $("#chart-legend").hidden = mode !== "both";
   if (rerender && state.summary) renderChart();
 }
 
@@ -466,6 +468,45 @@ function renderChart() {
   svg.addEventListener("focusout", () => {
     readout.textContent = defaultReadout;
   });
+
+  const drilldownPeriod = (el) => {
+    const grp = el.closest(".chart-bar-group");
+    if (!grp) return;
+    const pt = points[Number(grp.dataset.idx)];
+    if (!pt) return;
+
+    let targetStart = pt.period;
+    let targetEnd = pt.period;
+    if (pt.period.length === 7) {
+      const [y, m] = pt.period.split("-").map(Number);
+      targetStart = `${pt.period}-01`;
+      targetEnd = localDate(new Date(y, m, 0));
+    }
+
+    const curStart = $("#start-date").value;
+    const curEnd = $("#end-date").value;
+    if (curStart === targetStart && curEnd === targetEnd && state.prevPeriodRange) {
+      $("#start-date").value = state.prevPeriodRange.start;
+      $("#end-date").value = state.prevPeriodRange.end;
+      state.prevPeriodRange = null;
+    } else {
+      if (!state.prevPeriodRange) {
+        state.prevPeriodRange = { start: curStart, end: curEnd };
+      }
+      $("#start-date").value = targetStart;
+      $("#end-date").value = targetEnd;
+    }
+    state.pagination.offset = 0;
+    refresh();
+  };
+
+  svg.addEventListener("click", (e) => drilldownPeriod(e.target));
+  svg.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      drilldownPeriod(e.target);
+    }
+  });
 }
 
 function setBreakdownTab(tab, rerender = true) {
@@ -493,12 +534,14 @@ function renderBreakdown() {
     return;
   }
 
+  const activeCatId = $("#category-filter").value;
   const maxAmount = Math.max(...items.map((item) => item.amount));
   target.innerHTML = items
     .map((item) => {
       const width = Math.max(3, Math.round((item.amount / maxAmount) * 100));
+      const isSelected = activeCatId === String(item.category_id);
       return `
-        <div class="bd-row">
+        <button class="bd-row${isSelected ? " active" : ""}" type="button" data-filter-cat="${item.category_id}" aria-pressed="${isSelected}">
           <div class="bd-head">
             <span class="bd-name">${escapeHTML(item.category_name)} <span class="muted">(${item.count})</span></span>
             <span class="bd-val tabular">${currency.format(item.amount)} <span class="muted">· ${item.percentage}%</span></span>
@@ -506,18 +549,21 @@ function renderBreakdown() {
           <div class="bd-track" aria-hidden="true">
             <div class="bd-fill" style="width:${width}%"></div>
           </div>
-        </div>`;
+        </button>`;
     })
     .join("");
 }
 
-function transactionMarkup(item) {
+function transactionMarkup(item, repeatDate = false) {
   const isExpense = item.type === "expense";
   const formattedDate = shortDateFormat.format(new Date(`${item.date}T00:00:00`));
   const title = item.note || item.category_name;
+  const dateCell = repeatDate
+    ? `<span class="tx-date"><span class="sr-only">${escapeHTML(formattedDate)}</span></span>`
+    : `<span class="tx-date tabular">${escapeHTML(formattedDate)}</span>`;
   return `
     <article class="tx-row">
-      <span class="tx-date tabular">${escapeHTML(formattedDate)}</span>
+      ${dateCell}
       <div class="tx-body">
         <div class="tx-title">${escapeHTML(title)}</div>
         <div class="tx-cat">${escapeHTML(item.category_name)}</div>
@@ -560,7 +606,13 @@ function renderTransactions(txPage) {
   const from = offset + 1;
   const to = offset + txPage.items.length;
   $("#transaction-caption").textContent = `${from}–${to} / ${total}`;
-  list.innerHTML = txPage.items.map(transactionMarkup).join("");
+  const groupDates = ($("#sort-filter").value || "date:desc").startsWith("date:");
+  list.innerHTML = txPage.items
+    .map((item, idx) => {
+      const repeatDate = groupDates && idx > 0 && txPage.items[idx - 1].date === item.date;
+      return transactionMarkup(item, repeatDate);
+    })
+    .join("");
 
   const totalPages = Math.max(1, Math.ceil(total / limit));
   const currentPage = Math.floor(offset / limit) + 1;
@@ -568,6 +620,18 @@ function renderTransactions(txPage) {
   $("#prev-page").disabled = offset <= 0;
   $("#next-page").disabled = !has_more;
   $("#pagination-status").textContent = `Trang ${currentPage}/${totalPages}`;
+}
+
+function updateResetButtonVisibility() {
+  const f = currentFilters();
+  const isDefault =
+    detectPeriodPreset() === "this_month" &&
+    !f.q &&
+    !f.category_id &&
+    !f.type &&
+    f.sort_by === "date" &&
+    f.order === "desc";
+  $("#reset-filters").hidden = isDefault;
 }
 
 async function refresh() {
@@ -579,6 +643,7 @@ async function refresh() {
   }
 
   highlightActivePeriod();
+  updateResetButtonVisibility();
   syncUrlFromFilters();
 
   const list = $("#transaction-list");
@@ -742,6 +807,7 @@ function bindEvents() {
 
   $$(".period-tabs .tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
+      state.prevPeriodRange = null;
       setPeriodPreset(btn.dataset.period);
       state.pagination.offset = 0;
       refresh();
@@ -764,12 +830,14 @@ function bindEvents() {
 
   ["#start-date", "#end-date", "#category-filter", "#type-filter", "#sort-filter"].forEach((sel) => {
     $(sel).addEventListener("change", () => {
+      if (sel === "#start-date" || sel === "#end-date") state.prevPeriodRange = null;
       state.pagination.offset = 0;
       refresh();
     });
   });
 
   $("#reset-filters").addEventListener("click", () => {
+    state.prevPeriodRange = null;
     $("#search-input").value = "";
     $("#category-filter").value = "";
     $("#type-filter").value = "";
@@ -777,6 +845,30 @@ function bindEvents() {
     setPeriodPreset("this_month");
     state.pagination.offset = 0;
     refresh();
+  });
+
+  $("#breakdown-list").addEventListener("click", (event) => {
+    const row = event.target.closest("[data-filter-cat]");
+    if (!row) return;
+    const catId = row.dataset.filterCat;
+    const select = $("#category-filter");
+    select.value = select.value === catId ? "" : catId;
+    state.pagination.offset = 0;
+    refresh();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (document.querySelector("dialog[open]")) return;
+    const tag = event.target && event.target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (event.key === "n" || event.key === "N") {
+      event.preventDefault();
+      openTransactionDialog(null);
+    } else if (event.key === "/") {
+      event.preventDefault();
+      $("#search-input").focus();
+    }
   });
 
   $("#export-csv").addEventListener("click", exportFilteredCsv);

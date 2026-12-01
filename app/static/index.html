@@ -17,8 +17,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="/static/app.css?v=5">
-  <script src="/static/app.js?v=5" defer></script>
+  <link rel="stylesheet" href="/static/app.css?v=6">
+  <script src="/static/app.js?v=6" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Chuyển đến nội dung</a>
@@ -88,6 +88,10 @@
         <div class="chart-title-wrap">
           <h2 id="chart-title">Biểu đồ chi tiêu</h2>
           <span class="chart-readout tabular" id="chart-readout"></span>
+          <span class="chart-legend" id="chart-legend" hidden>
+            <span class="legend-item"><span class="legend-dot income-dot" aria-hidden="true"></span>Thu</span>
+            <span class="legend-item"><span class="legend-dot expense-dot" aria-hidden="true"></span>Chi</span>
+          </span>
         </div>
         <div class="chart-controls">
           <div class="inline-tabs" role="group" aria-label="Chế độ biểu đồ">
@@ -105,9 +109,12 @@
     </section>
 
     <form class="filter-bar" id="filters" aria-label="Tìm và lọc giao dịch">
-      <input id="search-input" name="q" type="search" maxlength="100" placeholder="Tìm ghi chú, danh mục…" aria-label="Tìm kiếm" autocomplete="off">
-      <input id="start-date" name="start_date" type="date" aria-label="Từ ngày">
-      <input id="end-date" name="end_date" type="date" aria-label="Đến ngày">
+      <input id="search-input" name="q" type="search" maxlength="100" placeholder="Tìm ghi chú, danh mục… (/)" aria-label="Tìm kiếm" autocomplete="off">
+      <div class="date-range" role="group" aria-label="Khoảng ngày">
+        <input id="start-date" name="start_date" type="date" aria-label="Từ ngày" title="Từ ngày">
+        <span class="date-sep" aria-hidden="true">–</span>
+        <input id="end-date" name="end_date" type="date" aria-label="Đến ngày" title="Đến ngày">
+      </div>
       <select id="category-filter" name="category_id" aria-label="Lọc theo danh mục">
         <option value="">Tất cả danh mục</option>
       </select>
